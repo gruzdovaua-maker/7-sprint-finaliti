@@ -3,10 +3,12 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestCafeNegative(t *testing.T) {
@@ -46,5 +48,76 @@ func TestCafeWhenOk(t *testing.T) {
 		handler.ServeHTTP(response, req)
 
 		assert.Equal(t, http.StatusOK, response.Code)
+	}
+}
+func TestCafeCount(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+
+	// Таблица:какое значение count передаём и сколько кафе ожидаем в ответе
+	requests := []struct {
+		count int
+		want  int
+	}{
+		{0, 0},
+		{1, 1},
+		{2, 2},
+		{100, len(cafeList["moscow"])},
+	}
+
+	for _, v := range requests {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/cafe?city=moscow&count="+strconv.Itoa(v.count), nil)
+		handler.ServeHTTP(response, req)
+
+		// Запрос должен пройти без ошибок
+		require.Equal(t, http.StatusOK, response.Code)
+
+		body := strings.TrimSpace(response.Body.String())
+
+		// strings.Split("", ",") вернёт слайс из одного пустого элемента,
+		// поэтому для want=0 проверяем, что тело пустое
+		if v.want == 0 {
+			assert.Equal(t, "", body)
+			continue
+		}
+
+		parts := strings.Split(body, ",")
+		assert.Len(t, parts, v.want)
+	}
+}
+func TestCafeSearch(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+
+	// Таблица:что ищем и сколько кафе ожидаем найти
+	requests := []struct {
+		search    string
+		wantCount int
+	}{
+		{"фасоль", 0},
+		{"кофе", 2},
+		{"вилка", 1},
+	}
+
+	for _, v := range requests {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/cafe?city=moscow&search="+v.search, nil)
+		handler.ServeHTTP(response, req)
+
+		require.Equal(t, http.StatusOK, response.Code)
+
+		body := strings.TrimSpace(response.Body.String())
+
+		if v.wantCount == 0 {
+			assert.Equal(t, "", body)
+			continue
+		}
+
+		parts := strings.Split(body, ",")
+		assert.Len(t, parts, v.wantCount)
+
+		// Каждое найденное кафе должно содержать строку поиска (без учёта регистра)
+		for _, part := range parts {
+			assert.Contains(t, strings.ToLower(part), strings.ToLower(v.search))
+		}
 	}
 }
