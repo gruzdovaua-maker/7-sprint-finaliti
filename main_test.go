@@ -117,7 +117,7 @@ func TestCafeSearch(t *testing.T) {
 
 		// Каждое найденное кафе должно содержать строку поиска (без учёта регистра)
 		for _, part := range parts {
-			assert.True(t, strings.Contains(strings.ToLower(part), strings.ToLower(v.search)))
+			assert.Contains(t, strings.ToLower(part), strings.ToLower(v.search))
 		}
 	}
 }
